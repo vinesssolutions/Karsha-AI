@@ -1,141 +1,52 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  ArrowUpRight,
   Bell,
+  Bookmark,
   BookOpen,
   Building2,
-  CalendarDays,
   CheckCircle2,
-  ChevronRight,
   CloudSun,
-  Droplets,
-  Filter,
+  Compass,
+  ExternalLink,
   FlaskConical,
   Globe2,
-  Image as ImageIcon,
+  Landmark,
   LayoutDashboard,
   Leaf,
+  Loader2,
+  LogOut,
   MapPin,
   Menu,
   MessageCircle,
-  Plus,
   ScanSearch,
   Search,
-  Send,
-  ShieldCheck,
   Sprout,
   Store,
-  Sun,
-  ThermometerSun,
   Tractor,
-  Trash2,
-  Users,
-  Wind,
+  TrendingUp,
   X,
 } from 'lucide-react';
+import { api, getAuthToken, setAuthToken } from './api';
+import { translations } from './i18n';
+import AuthPage from './pages/AuthPage';
+import {
+  CropsPage,
+  DiseasePage,
+  HomePage,
+  SoilPage,
+  WeatherPage,
+} from './pages/LivePages';
+import { MarketPricesPage, SchemesPage } from './pages/MarketAndSchemes';
+import {
+  AssistantPage,
+  BusinessSpacePage,
+  FarmerSpacePage,
+  LearnPage,
+  MarketplacePage,
+} from './pages/WorkspacePages';
 
-const translations = {
-  en: {
-    home: 'Overview',
-    assistant: 'AI Assistant',
-    weather: 'Weather',
-    soil: 'Soil analysis',
-    crops: 'Crop guidance',
-    disease: 'Crop health',
-    market: 'Marketplace',
-    learn: 'Knowledge hub',
-    farmer: 'Farmer space',
-    business: 'Business space',
-    admin: 'Admin panel',
-    search: 'Search KARSHA...',
-    welcome: 'Good morning, grower',
-    sub: 'Your agriculture workspace, all in one place.',
-    explore: 'Explore tools',
-    quick: 'Quick access',
-    weatherTitle: 'Weather outlook',
-    soilTitle: 'Soil health',
-    cropTitle: 'Crop guidance',
-    marketTitle: 'Marketplace',
-    learnTitle: 'Knowledge hub',
-    ask: 'Ask KARSHA',
-    send: 'Send',
-    location: 'Coimbatore, Tamil Nadu',
-    demo: 'Sample interface data',
-    save: 'Save',
-    analyze: 'Analyze',
-    upload: 'Upload image',
-    contact: 'Contact seller',
-    view: 'View details',
-    all: 'View all',
-  },
-  ta: {
-    home: 'முகப்பு',
-    assistant: 'AI உதவியாளர்',
-    weather: 'வானிலை',
-    soil: 'மண் பகுப்பாய்வு',
-    crops: 'பயிர் வழிகாட்டி',
-    disease: 'பயிர் ஆரோக்கியம்',
-    market: 'சந்தை',
-    learn: 'அறிவு மையம்',
-    farmer: 'விவசாயி பகுதி',
-    business: 'வணிக பகுதி',
-    admin: 'நிர்வாகம்',
-    search: 'KARSHA-வில் தேடுங்கள்...',
-    welcome: 'வணக்கம், விவசாயி',
-    sub: 'உங்கள் விவசாயத் தேவைகளுக்கான ஒரே தளம்.',
-    explore: 'கருவிகளைப் பாருங்கள்',
-    quick: 'விரைவு அணுகல்',
-    weatherTitle: 'வானிலை நிலவரம்',
-    soilTitle: 'மண் ஆரோக்கியம்',
-    cropTitle: 'பயிர் வழிகாட்டி',
-    marketTitle: 'விவசாய சந்தை',
-    learnTitle: 'அறிவு மையம்',
-    ask: 'KARSHA-விடம் கேளுங்கள்',
-    send: 'அனுப்பு',
-    location: 'கோயம்புத்தூர், தமிழ்நாடு',
-    demo: 'மாதிரி தரவு',
-    save: 'சேமி',
-    analyze: 'பகுப்பாய்வு',
-    upload: 'படத்தை பதிவேற்றவும்',
-    contact: 'விற்பனையாளரை தொடர்புகொள்',
-    view: 'விவரங்கள்',
-    all: 'அனைத்தையும் பார்',
-  },
-  hi: {
-    home: 'अवलोकन',
-    assistant: 'AI सहायक',
-    weather: 'मौसम',
-    soil: 'मिट्टी विश्लेषण',
-    crops: 'फसल मार्गदर्शन',
-    disease: 'फसल स्वास्थ्य',
-    market: 'बाज़ार',
-    learn: 'ज्ञान केंद्र',
-    farmer: 'किसान क्षेत्र',
-    business: 'व्यवसाय क्षेत्र',
-    admin: 'एडमिन पैनल',
-    search: 'KARSHA में खोजें...',
-    welcome: 'सुप्रभात, किसान',
-    sub: 'आपका कृषि कार्यक्षेत्र, एक ही जगह।',
-    explore: 'टूल देखें',
-    quick: 'त्वरित पहुँच',
-    weatherTitle: 'मौसम जानकारी',
-    soilTitle: 'मिट्टी का स्वास्थ्य',
-    cropTitle: 'फसल मार्गदर्शन',
-    marketTitle: 'कृषि बाज़ार',
-    learnTitle: 'ज्ञान केंद्र',
-    ask: 'KARSHA से पूछें',
-    send: 'भेजें',
-    location: 'कोयंबटूर, तमिलनाडु',
-    demo: 'नमूना डेटा',
-    save: 'सहेजें',
-    analyze: 'विश्लेषण',
-    upload: 'छवि अपलोड करें',
-    contact: 'विक्रेता से संपर्क',
-    view: 'विवरण देखें',
-    all: 'सभी देखें',
-  },
-};
+const DEFAULT_COORDS = { lat: 11.0168, lon: 76.9558 };
 
 const navItems = [
   { key: 'home', Icon: LayoutDashboard },
@@ -144,110 +55,16 @@ const navItems = [
   { key: 'soil', Icon: FlaskConical },
   { key: 'crops', Icon: Leaf },
   { key: 'disease', Icon: ScanSearch },
+  { key: 'prices', Icon: TrendingUp },
+  { key: 'schemes', Icon: Landmark },
   { key: 'market', Icon: Store },
   { key: 'learn', Icon: BookOpen },
   { key: 'farmer', Icon: Tractor },
   { key: 'business', Icon: Building2 },
-  { key: 'admin', Icon: ShieldCheck },
-];
-
-const products = [
-  {
-    name: 'Organic Neem Cake',
-    cat: 'Soil care',
-    price: '₹420',
-    seller: 'Green Roots Co.',
-    tag: 'Organic',
-    icon: '🌿',
-  },
-  {
-    name: 'Drip Irrigation Kit',
-    cat: 'Irrigation',
-    price: '₹2,850',
-    seller: 'AquaFarm Systems',
-    tag: 'Popular',
-    icon: '💧',
-  },
-  {
-    name: 'Paddy Seeds — ADT Dhan',
-    cat: 'Seeds',
-    price: '₹780',
-    seller: 'Thanjai Seeds',
-    tag: 'Seeds',
-    icon: '🌾',
-  },
-  {
-    name: 'Soil Testing Service',
-    cat: 'Services',
-    price: '₹350',
-    seller: 'AgriLab Tamil Nadu',
-    tag: 'Service',
-    icon: '🧪',
-  },
-];
-
-const articles = [
-  {
-    title: 'A practical guide to soil health',
-    cat: 'Soil management',
-    time: '6 min read',
-    emoji: '🌱',
-  },
-  {
-    title: 'Planning irrigation during dry spells',
-    cat: 'Water management',
-    time: '4 min read',
-    emoji: '💧',
-  },
-  {
-    title: 'Understanding common rice crop stress',
-    cat: 'Crop health',
-    time: '8 min read',
-    emoji: '🌾',
-  },
-];
-
-const quickTools = [
-  { key: 'assistant', Icon: MessageCircle, color: 'purple', desc: 'Get general farming guidance' },
-  { key: 'weather', Icon: CloudSun, color: 'blue', desc: 'Check conditions and forecasts' },
-  { key: 'soil', Icon: FlaskConical, color: 'brown', desc: 'Record and review soil values' },
-  { key: 'disease', Icon: ScanSearch, color: 'green', desc: 'Upload a crop image for review' },
-];
-
-const promptSuggestions = [
-  'How can I improve soil health?',
-  'What should I consider before planting rice?',
-  'How do I plan irrigation efficiently?',
-];
-
-const forecastDays = [
-  { day: 'Today', high: 29, low: 22, cloudy: false },
-  { day: 'Sun', high: 30, low: 23, cloudy: false },
-  { day: 'Mon', high: 28, low: 22, cloudy: true },
-  { day: 'Tue', high: 31, low: 24, cloudy: false },
-  { day: 'Wed', high: 29, low: 22, cloudy: false },
-  { day: 'Thu', high: 28, low: 21, cloudy: true },
-  { day: 'Fri', high: 30, low: 23, cloudy: false },
-];
-
-const soilNutrients = ['nitrogen', 'phosphorus', 'potassium'];
-const soilTypes = ['Clay loam', 'Sandy loam', 'Alluvial', 'Black soil', 'Red soil', 'Laterite'];
-const growingSeasons = ['Monsoon', 'Winter', 'Summer', 'Year-round'];
-const waterOptions = ['Limited', 'Moderate', 'Good', 'Rain-fed'];
-const marketCategories = ['All', 'Soil care', 'Irrigation', 'Seeds', 'Services'];
-const adminModules = [
-  'User management',
-  'Farmer profiles',
-  'Business profiles',
-  'Marketplace moderation',
-  'Knowledge content',
-  'Notifications',
-  'Reports & analytics',
-  'Platform settings',
 ];
 
 function getInitials(name) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'G';
   return parts
     .slice(0, 2)
@@ -255,1073 +72,657 @@ function getInitials(name) {
     .join('');
 }
 
-function PageHead({ eyebrow, title, desc, action }) {
-  return (
-    <div className="pagehead">
-      <div>
-        <div className="eyebrow">{eyebrow}</div>
-        <h1>{title}</h1>
-        <p>{desc}</p>
-      </div>
-      {action}
-    </div>
-  );
-}
-
-function Stat({ icon: Icon, label, value, sub }) {
-  return (
-    <div className="stat">
-      <span className="staticon">
-        <Icon size={18} />
-      </span>
-      <div>
-        <small>{label}</small>
-        <strong>{value}</strong>
-        <em>{sub}</em>
-      </div>
-    </div>
-  );
-}
-
-function Header({
-  t,
-  mobile,
-  onToggleMobile,
-  onHome,
-  query,
-  onQueryChange,
-  searchRef,
-  lang,
-  onLangChange,
-  onNotify,
-  logged,
-  userName,
-  role,
-  onOpenModal,
-}) {
-  const displayName = logged ? userName || 'Grower' : 'Guest';
-  const initials = logged ? getInitials(userName || 'Grower') : 'G';
-
-  return (
-    <header className="topbar">
-      <button
-        type="button"
-        className="hamb"
-        aria-label="Toggle navigation menu"
-        aria-expanded={mobile}
-        onClick={onToggleMobile}
-      >
-        <Menu />
-      </button>
-      <button type="button" className="brand" onClick={onHome}>
-        <span className="brandmark">
-          <Sprout />
-        </span>
-        <span>
-          KARSHA<span className="dot">.</span>
-          <small>SMART AGRICULTURE</small>
-        </span>
-      </button>
-      <div className="searchbox">
-        <Search size={17} />
-        <input
-          ref={searchRef}
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          placeholder={t.search}
-        />
-        <kbd>⌘ K</kbd>
-      </div>
-      <div className="headright">
-        <div className="langbox">
-          <Globe2 size={16} />
-          <select aria-label="Language" value={lang} onChange={(e) => onLangChange(e.target.value)}>
-            <option value="en">EN</option>
-            <option value="ta">தமிழ்</option>
-            <option value="hi">हिन्दी</option>
-          </select>
-        </div>
-        <button
-          type="button"
-          className="iconbtn"
-          aria-label="Notifications"
-          onClick={() => onNotify('You’re all caught up.')}
-        >
-          <Bell size={18} />
-          <i />
-        </button>
-        <button type="button" className="profile" onClick={onOpenModal}>
-          <span>{initials}</span>
-          <b>
-            {displayName}
-            <small>{role}</small>
-          </b>
-        </button>
-      </div>
-    </header>
-  );
-}
-
-function Sidebar({ t, page, mobile, onChangePage }) {
-  return (
-    <aside className={`sidebar ${mobile ? 'show' : ''}`}>
-      <div className="side-label">WORKSPACE</div>
-      {navItems.map(({ key, Icon }) => (
-        <button
-          key={key}
-          type="button"
-          className={`navitem ${page === key ? 'active' : ''}`}
-          onClick={() => onChangePage(key)}
-        >
-          <Icon size={17} />
-          <span>{t[key]}</span>
-          {key === 'assistant' && <em>AI</em>}
-        </button>
-      ))}
-      <div className="side-bottom">
-        <div className="help-card">
-          <div className="help-icon">
-            <Sprout size={18} />
-          </div>
-          <b>Growing together</b>
-          <p>Need help using KARSHA?</p>
-          <button type="button" onClick={() => onChangePage('assistant')}>
-            Ask assistant <ArrowUpRight size={13} />
-          </button>
-        </div>
-        <div className="side-foot">
-          KARSHA PLATFORM <span>v1.0 · FRONTEND DEMO</span>
-        </div>
-      </div>
-    </aside>
-  );
-}
-
-function HomePage({ t, onChangePage }) {
-  return (
-    <>
-      <PageHead
-        eyebrow="YOUR AGRICULTURE WORKSPACE"
-        title={t.welcome}
-        desc={t.sub}
-        action={
-          <button type="button" className="btn primary" onClick={() => onChangePage('crops')}>
-            {t.explore}
-            <ArrowRight size={16} />
-          </button>
-        }
-      />
-      <section className="welcome-banner">
-        <div className="banner-copy">
-          <span className="pill pale">KARSHA · GROW WITH CLARITY</span>
-          <h2>
-            Good decisions
-            <br />
-            <i>start at the roots.</i>
-          </h2>
-          <p>Bring field knowledge, useful tools and trusted connections together.</p>
-          <button type="button" className="btn light" onClick={() => onChangePage('assistant')}>
-            {t.ask}
-            <ArrowRight size={15} />
-          </button>
-        </div>
-        <div className="banner-art">
-          <div className="sun-disc" />
-          <div className="hill h1" />
-          <div className="hill h2" />
-          <div className="hill h3" />
-          <div className="fieldrows" />
-        </div>
-        <div className="banner-note">
-          <MapPin size={13} /> Built for agriculture communities
-        </div>
-      </section>
-      <div className="sectionline">
-        <h2>{t.quick}</h2>
-        <span>TOOLS FOR YOUR NEXT STEP</span>
-      </div>
-      <div className="quickgrid">
-        {quickTools.map(({ key, Icon, color, desc }) => (
-          <button
-            key={key}
-            type="button"
-            className="quickcard"
-            onClick={() => onChangePage(key)}
-          >
-            <span className={`quickicon ${color}`}>
-              <Icon size={20} />
-            </span>
-            <b>{t[key]}</b>
-            <p>{desc}</p>
-            <ArrowUpRight size={16} />
-          </button>
-        ))}
-      </div>
-      <div className="twocol">
-        <section className="panel">
-          <div className="panelhead">
-            <div>
-              <span className="eyebrow">LOCAL CONDITIONS</span>
-              <h3>{t.weatherTitle}</h3>
-            </div>
-            <button type="button" className="linkbtn" onClick={() => onChangePage('weather')}>
-              {t.all}
-              <ArrowRight size={14} />
-            </button>
-          </div>
-          <div className="weather-summary">
-            <div>
-              <span className="weather-place">
-                <MapPin size={13} />
-                {t.location}
-              </span>
-              <strong>
-                29°<small>C</small>
-              </strong>
-              <p>Partly cloudy · Sample display</p>
-            </div>
-            <Sun size={54} className="sunicon" />
-          </div>
-          <div className="weather-mini">
-            <span>
-              <Droplets />
-              Humidity <b>72%</b>
-            </span>
-            <span>
-              <Wind />
-              Wind <b>12 km/h</b>
-            </span>
-            <span>
-              <CloudSun />
-              Rain chance <b>30%</b>
-            </span>
-          </div>
-          <p className="disclaimer">
-            Illustrative sample values — connect a weather API for live data.
-          </p>
-        </section>
-        <section className="panel">
-          <div className="panelhead">
-            <div>
-              <span className="eyebrow">LEARN SOMETHING USEFUL</span>
-              <h3>{t.learnTitle}</h3>
-            </div>
-            <button type="button" className="linkbtn" onClick={() => onChangePage('learn')}>
-              {t.all}
-              <ArrowRight size={14} />
-            </button>
-          </div>
-          {articles.slice(0, 2).map((a) => (
-            <button
-              key={a.title}
-              type="button"
-              className="article-row"
-              onClick={() => onChangePage('learn')}
-            >
-              <span className="article-emoji">{a.emoji}</span>
-              <span>
-                <b>{a.title}</b>
-                <small>
-                  {a.cat} · {a.time}
-                </small>
-              </span>
-              <ChevronRight size={16} />
-            </button>
-          ))}
-        </section>
-      </div>
-    </>
-  );
-}
-
-function AssistantPage({ messages, chat, onChatChange, onSend }) {
-  return (
-    <>
-      <PageHead
-        eyebrow="KARSHA INTELLIGENCE"
-        title="Your farming companion."
-        desc="Ask questions about cultivation, soil, irrigation and farm practices."
-      />
-      <div className="chat-layout">
-        <div className="chat-info panel">
-          <span className="assistant-badge">
-            <MessageCircle /> AI ASSISTANT
-          </span>
-          <h2>
-            Knowledge for
-            <br />
-            <i>every growing season.</i>
-          </h2>
-          <p>
-            Get clear, accessible general guidance in your selected language. For local decisions,
-            confirm advice with an agricultural expert.
-          </p>
-          <div className="suggestions">
-            <b>TRY ASKING</b>
-            {promptSuggestions.map((s) => (
-              <button key={s} type="button" onClick={() => onChatChange(s)}>
-                {s}
-                <ArrowUpRight size={14} />
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="chatbox panel">
-          <div className="chathead">
-            <span className="botavatar">
-              <Sprout />
-            </span>
-            <div>
-              <b>KARSHA Assistant</b>
-              <small>
-                <i /> Demo conversation · Backend not connected
-              </small>
-            </div>
-          </div>
-          <div className="messages">
-            {messages.map((m) => (
-              <div key={m.id} className={`message ${m.from}`}>
-                <span>{m.text}</span>
-              </div>
-            ))}
-          </div>
-          <div className="chatinput">
-            <input
-              value={chat}
-              onChange={(e) => onChatChange(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && onSend()}
-              placeholder="Ask about crops, soil, irrigation..."
-            />
-            <button type="button" aria-label="Send message" onClick={onSend}>
-              <Send size={17} />
-            </button>
-          </div>
-          <p className="disclaimer">
-            Demo responses only. Connect a secure AI provider for real answers.
-          </p>
-        </div>
-      </div>
-    </>
-  );
-}
-
-function WeatherPage({ t, onNotify }) {
-  return (
-    <>
-      <PageHead
-        eyebrow="FIELD CONDITIONS"
-        title="Weather & climate"
-        desc="Weather context can help with planning. These are sample values until a live provider is connected."
-        action={
-          <button
-            type="button"
-            className="btn secondary"
-            onClick={() => onNotify('Connect a weather provider to refresh live conditions.')}
-          >
-            <CloudSun size={16} /> Refresh data
-          </button>
-        }
-      />
-      <div className="weather-hero panel">
-        <div>
-          <span className="weather-place">
-            <MapPin size={14} />
-            {t.location}
-          </span>
-          <h2>
-            29° <small>C</small>
-          </h2>
-          <h3>Partly cloudy</h3>
-          <p>Saturday · Sample forecast</p>
-        </div>
-        <Sun size={86} className="sunicon" />
-      </div>
-      <div className="statsgrid">
-        <Stat icon={Droplets} label="Humidity" value="72%" sub="Sample value" />
-        <Stat icon={Wind} label="Wind speed" value="12 km/h" sub="Sample value" />
-        <Stat icon={CloudSun} label="Rain probability" value="30%" sub="Sample value" />
-        <Stat icon={ThermometerSun} label="Feels like" value="31° C" sub="Sample value" />
-      </div>
-      <section className="panel">
-        <div className="panelhead">
-          <h3>7-day outlook</h3>
-          <span className="pill">ILLUSTRATIVE</span>
-        </div>
-        <div className="forecast">
-          {forecastDays.map(({ day, high, low, cloudy }) => (
-            <div key={day}>
-              <small>{day}</small>
-              {cloudy ? <CloudSun /> : <Sun />}
-              <b>{high}°</b>
-              <span>{low}°</span>
-            </div>
-          ))}
-        </div>
-      </section>
-    </>
-  );
-}
-
-function SoilPage({ t, soil, onSoilChange, soilResult, onAnalyze }) {
-  const parsedPh = Number.parseFloat(soil.ph);
-  const phWidth = Number.isFinite(parsedPh)
-    ? `${Math.max(4, Math.min(100, (parsedPh / 14) * 100))}%`
-    : '0%';
-
-  return (
-    <>
-      <PageHead
-        eyebrow="SOIL INTELLIGENCE"
-        title="Understand your soil."
-        desc="Enter values from a soil test report to organize a simple soil profile."
-      />
-      <div className="form-layout">
-        <section className="panel form-panel">
-          <h3>Soil report details</h3>
-          <p className="muted">
-            Use laboratory-tested values where possible. This form does not perform a physical soil
-            test.
-          </p>
-          <label>
-            Soil pH
-            <input
-              type="number"
-              min="0"
-              max="14"
-              step=".1"
-              value={soil.ph}
-              onChange={(e) => onSoilChange({ ...soil, ph: e.target.value })}
-            />
-          </label>
-          <div className="formrow">
-            {soilNutrients.map((k) => (
-              <label key={k}>
-                {k[0].toUpperCase() + k.slice(1)}
-                <select
-                  value={soil[k]}
-                  onChange={(e) => onSoilChange({ ...soil, [k]: e.target.value })}
-                >
-                  <option>Low</option>
-                  <option>Medium</option>
-                  <option>High</option>
-                </select>
-              </label>
-            ))}
-          </div>
-          <label>
-            Soil moisture
-            <select
-              value={soil.moisture}
-              onChange={(e) => onSoilChange({ ...soil, moisture: e.target.value })}
-            >
-              <option>Low</option>
-              <option>Adequate</option>
-              <option>High</option>
-            </select>
-          </label>
-          <label>
-            Current / planned crop
-            <input
-              value={soil.crop}
-              onChange={(e) => onSoilChange({ ...soil, crop: e.target.value })}
-            />
-          </label>
-          <button type="button" className="btn primary full" onClick={onAnalyze}>
-            {t.analyze}
-            <ArrowRight size={15} />
-          </button>
-        </section>
-        <section className="panel result-panel">
-          <span className="eyebrow">SOIL PROFILE</span>
-          <h3>Your recorded values</h3>
-          <div className="ph-display">
-            <strong>{soil.ph || '—'}</strong>
-            <span>pH value</span>
-            <div className="phbar">
-              <i style={{ width: phWidth }} />
-            </div>
-            <small>
-              General reference only; interpretation depends on crop and local conditions.
-            </small>
-          </div>
-          {['nitrogen', 'phosphorus', 'potassium', 'moisture'].map((k) => (
-            <div key={k} className="resultrow">
-              <span>{k[0].toUpperCase() + k.slice(1)}</span>
-              <b>{soil[k]}</b>
-            </div>
-          ))}
-          {soilResult && (
-            <div className="notice">
-              <CheckCircle2 /> Profile updated locally. No laboratory analysis was performed.
-            </div>
-          )}
-        </section>
-      </div>
-    </>
-  );
-}
-
-function CropsPage({ cropForm, onCropFormChange, cropResult, onExplore }) {
-  const options = cropResult
-    ? [
-        { emoji: '🌾', label: 'Rice — consider water availability and local season guidance.' },
-        { emoji: '🌿', label: 'Millets — review local varieties and rainfall suitability.' },
-        { emoji: '🫘', label: 'Pulses — check soil conditions and recommended sowing windows.' },
-      ]
-    : [
-        { emoji: '🌾', label: 'Rice' },
-        { emoji: '🌿', label: 'Millets' },
-        { emoji: '🫘', label: 'Pulses' },
-      ];
-
-  return (
-    <>
-      <PageHead
-        eyebrow="CROP PLANNING"
-        title="Find a thoughtful starting point."
-        desc="Add your field context to explore general crop-planning considerations."
-      />
-      <div className="form-layout">
-        <section className="panel form-panel">
-          <h3>Field information</h3>
-          <label>
-            Location
-            <input
-              value={cropForm.location}
-              onChange={(e) => onCropFormChange({ ...cropForm, location: e.target.value })}
-            />
-          </label>
-          <label>
-            Soil type
-            <select
-              value={cropForm.soil}
-              onChange={(e) => onCropFormChange({ ...cropForm, soil: e.target.value })}
-            >
-              {soilTypes.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Growing season
-            <select
-              value={cropForm.season}
-              onChange={(e) => onCropFormChange({ ...cropForm, season: e.target.value })}
-            >
-              {growingSeasons.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Water availability
-            <select
-              value={cropForm.water}
-              onChange={(e) => onCropFormChange({ ...cropForm, water: e.target.value })}
-            >
-              {waterOptions.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-          <button type="button" className="btn primary full" onClick={onExplore}>
-            Explore crop options <ArrowRight size={15} />
-          </button>
-        </section>
-        <section className="panel">
-          <span className="eyebrow">GENERAL STARTING POINTS</span>
-          <h3>Crop planning ideas</h3>
-          {options.map(({ emoji, label }) => (
-            <div key={label} className="crop-option">
-              <span className="crop-emoji">{emoji}</span>
-              <div>
-                <b>{label}</b>
-                <small>
-                  {cropResult
-                    ? 'General consideration · Verify with local extension services'
-                    : 'Select Explore crop options to see planning notes'}
-                </small>
-              </div>
-              <ChevronRight />
-            </div>
-          ))}
-          <p className="disclaimer">
-            These are not personalized agronomic recommendations. Validate crop suitability with
-            local agricultural experts and official advisories.
-          </p>
-        </section>
-      </div>
-    </>
-  );
-}
-
-function DiseasePage({ t, fileRef, image, onUpload, onRemove, diseaseResult, onPrepareReport }) {
-  return (
-    <>
-      <PageHead
-        eyebrow="CROP HEALTH SUPPORT"
-        title="Take a closer look."
-        desc="Upload a clear crop or leaf image to prepare a crop-health report interface."
-      />
-      <div className="form-layout">
-        <section className="panel upload-panel">
-          <input ref={fileRef} type="file" accept="image/*" hidden onChange={onUpload} />
-          <button
-            type="button"
-            className="upload-zone"
-            onClick={() => fileRef.current?.click()}
-          >
-            {image ? (
-              <img src={image} alt="Uploaded crop preview" />
-            ) : (
-              <>
-                <span className="upload-icon">
-                  <ImageIcon />
-                </span>
-                <h3>Upload a crop image</h3>
-                <p>Choose a clear JPG, PNG or WEBP image.</p>
-                <span className="btn secondary">{t.upload}</span>
-              </>
-            )}
-            <small>Image preview runs locally in this browser.</small>
-          </button>
-          {image && (
-            <div className="upload-actions">
-              <button type="button" className="btn secondary" onClick={onRemove}>
-                <Trash2 size={15} /> Remove image
-              </button>
-              <button type="button" className="btn primary" onClick={onPrepareReport}>
-                Prepare demo report <ArrowRight size={15} />
-              </button>
-            </div>
-          )}
-        </section>
-        <section className="panel">
-          <span className="eyebrow">ANALYSIS WORKFLOW</span>
-          <h3>What happens next?</h3>
-          <div className="step">
-            <b>01</b>
-            <span>
-              <strong>Upload</strong>
-              <small>Add a well-lit image showing the affected plant area.</small>
-            </span>
-          </div>
-          <div className="step">
-            <b>02</b>
-            <span>
-              <strong>AI review integration</strong>
-              <small>A crop-health model must be connected to identify possible issues.</small>
-            </span>
-          </div>
-          <div className="step">
-            <b>03</b>
-            <span>
-              <strong>Guidance</strong>
-              <small>Review possible causes and confirm with an agricultural expert.</small>
-            </span>
-          </div>
-          {diseaseResult && (
-            <div className="notice">
-              <CheckCircle2 /> Image selected. Demo report prepared; no disease diagnosis was
-              performed.
-            </div>
-          )}
-        </section>
-      </div>
-    </>
-  );
-}
-
-function MarketPage({ t, filter, onFilterChange, filteredProducts, enquiries, onEnquiry, onOpenModal }) {
-  return (
-    <>
-      <PageHead
-        eyebrow="AGRICULTURE NETWORK"
-        title="Marketplace"
-        desc="Discover agricultural products and services. Listings are sample content for this frontend demo."
-        action={
-          <button type="button" className="btn primary" onClick={onOpenModal}>
-            <Plus size={16} /> List a product
-          </button>
-        }
-      />
-      <div className="filterbar">
-        <div className="filters">
-          <Filter size={16} />
-          {marketCategories.map((x) => (
-            <button
-              key={x}
-              type="button"
-              className={filter === x ? 'selected' : ''}
-              onClick={() => onFilterChange(x)}
-            >
-              {x}
-            </button>
-          ))}
-        </div>
-        <span>{filteredProducts.length} listings</span>
-      </div>
-      <div className="product-grid">
-        {filteredProducts.map((p, i) => (
-          <article key={p.name} className="product-card">
-            <div className={`product-art art${i}`}>
-              <span>{p.icon}</span>
-              <small>{p.tag}</small>
-            </div>
-            <div className="product-info">
-              <small>{p.cat}</small>
-              <h3>{p.name}</h3>
-              <p>Seller: {p.seller}</p>
-              <div>
-                <strong>{p.price}</strong>
-                <button
-                  type="button"
-                  className="btn small secondary"
-                  onClick={() => onEnquiry(p.name)}
-                >
-                  {t.contact}
-                </button>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
-      {enquiries.length > 0 && (
-        <div className="notice">
-          <CheckCircle2 /> {enquiries.length} enquiry/enquiries saved in this demo session.
-        </div>
-      )}
-    </>
-  );
-}
-
-function LearnPage({ onNotify }) {
-  return (
-    <>
-      <PageHead
-        eyebrow="AGRICULTURAL KNOWLEDGE"
-        title="Learn, grow, share."
-        desc="Practical learning resources for farms and agriculture businesses."
-      />
-      <div className="learn-feature">
-        <div>
-          <span className="pill pale">FEATURED GUIDE</span>
-          <h2>
-            Healthy soil is the
-            <br />
-            <i>foundation of every harvest.</i>
-          </h2>
-          <p>
-            Explore the basics of soil structure, organic matter and responsible nutrient
-            management.
-          </p>
-          <button
-            type="button"
-            className="btn light"
-            onClick={() => onNotify('Article reader can be connected to your content CMS.')}
-          >
-            Read the guide <ArrowRight size={15} />
-          </button>
-        </div>
-        <span className="learn-plant">🌱</span>
-      </div>
-      <div className="sectionline">
-        <h2>Explore resources</h2>
-        <span>LEARNING LIBRARY</span>
-      </div>
-      <div className="learn-grid">
-        {articles.map((a) => (
-          <article key={a.title} className="learn-card">
-            <div>{a.emoji}</div>
-            <small>
-              {a.cat} · {a.time}
-            </small>
-            <h3>{a.title}</h3>
-            <button
-              type="button"
-              className="linkbtn"
-              onClick={() => onNotify('Connect the knowledge hub to publish full articles.')}
-            >
-              Read article <ArrowRight size={14} />
-            </button>
-          </article>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function RolePage({ kind, enquiriesCount, logged, onOpenModal, onChangePage }) {
-  const isFarmer = kind === 'farmer';
-  const shortcuts = isFarmer
-    ? [
-        { label: 'Review crop guidance', page: 'crops' },
-        { label: 'Record soil values', page: 'soil' },
-        { label: 'Check weather', page: 'weather' },
-      ]
-    : [
-        { label: 'Manage marketplace listings', page: 'market' },
-        { label: 'View farmer enquiries', page: 'market' },
-        { label: 'Update business details', page: 'market' },
-      ];
-
-  return (
-    <>
-      <PageHead
-        eyebrow={isFarmer ? 'FARM MANAGEMENT' : 'AGRI BUSINESS'}
-        title={isFarmer ? 'Your farm, organized.' : 'Your business, connected.'}
-        desc={
-          isFarmer
-            ? 'Keep farm details and crop activities together.'
-            : 'Manage your business presence and farmer enquiries.'
-        }
-        action={
-          <button type="button" className="btn primary" onClick={onOpenModal}>
-            Set up profile <ArrowRight size={15} />
-          </button>
-        }
-      />
-      <div className="statsgrid">
-        <Stat
-          icon={Sprout}
-          label={isFarmer ? 'Farm records' : 'Product listings'}
-          value={isFarmer ? '01' : '04'}
-          sub="Demo workspace"
-        />
-        <Stat icon={CalendarDays} label="Upcoming tasks" value="03" sub="Sample entries" />
-        <Stat icon={MessageCircle} label="Enquiries" value={String(enquiriesCount)} sub="This session" />
-        <Stat icon={ShieldCheck} label="Profile status" value={logged ? 'Active' : 'Guest'} sub="Frontend demo" />
-      </div>
-      <div className="twocol">
-        <section className="panel">
-          <h3>{isFarmer ? 'Farm overview' : 'Business overview'}</h3>
-          <div className="empty-state">
-            <Sprout />
-            <b>{isFarmer ? 'Add your first farm' : 'Set up your business profile'}</b>
-            <p>
-              {isFarmer
-                ? 'Record your location, field size and crops to organize your workspace.'
-                : 'Add services, contact details and products to prepare your business listing.'}
-            </p>
-            <button type="button" className="btn secondary" onClick={onOpenModal}>
-              Get started
-            </button>
-          </div>
-        </section>
-        <section className="panel">
-          <h3>Useful shortcuts</h3>
-          {shortcuts.map((s) => (
-            <button
-              key={s.label}
-              type="button"
-              className="shortcut"
-              onClick={() => onChangePage(s.page)}
-            >
-              {s.label}
-              <ArrowRight size={15} />
-            </button>
-          ))}
-        </section>
-      </div>
-    </>
-  );
-}
-
-function AdminPage({ onNotify }) {
-  return (
-    <>
-      <PageHead
-        eyebrow="PLATFORM MANAGEMENT"
-        title="Admin workspace"
-        desc="Frontend-only admin overview. Production access controls and server authorization are not configured."
-      />
-      <div className="statsgrid">
-        <Stat icon={Users} label="Registered users" value="—" sub="Backend required" />
-        <Stat icon={Store} label="Marketplace listings" value="04" sub="Sample listings" />
-        <Stat icon={BookOpen} label="Learning resources" value="03" sub="Sample content" />
-        <Stat icon={ShieldCheck} label="Platform status" value="Preview" sub="Frontend only" />
-      </div>
-      <section className="panel">
-        <h3>Management modules</h3>
-        <div className="admin-grid">
-          {adminModules.map((x) => (
-            <button
-              key={x}
-              type="button"
-              onClick={() => onNotify('This admin module requires backend implementation.')}
-            >
-              <ShieldCheck />
-              <b>{x}</b>
-              <ArrowUpRight />
-            </button>
-          ))}
-        </div>
-      </section>
-    </>
-  );
-}
-
 function App() {
   const [lang, setLang] = useState('en');
   const [page, setPage] = useState('home');
   const [mobile, setMobile] = useState(false);
   const [query, setQuery] = useState('');
-  const [role, setRole] = useState('Farmer');
-  const [userName, setUserName] = useState('');
-  const [logged, setLogged] = useState(false);
-  const [modal, setModal] = useState(false);
   const [toast, setToast] = useState('');
-  const [messages, setMessages] = useState([
-    {
-      id: 1,
-      from: 'bot',
-      text: 'Vanakkam! I’m KARSHA Assistant. Ask me about crops, soil, irrigation or farming practices. This is a frontend demo; connect an AI service for expert responses.',
-    },
-  ]);
-  const [chat, setChat] = useState('');
-  const [soil, setSoil] = useState({
-    ph: '6.5',
-    nitrogen: 'Medium',
-    phosphorus: 'Medium',
-    potassium: 'Medium',
-    moisture: 'Adequate',
-    crop: 'Rice',
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [locModalOpen, setLocModalOpen] = useState(false);
+  const [locSearch, setLocSearch] = useState('');
+  const [locResults, setLocResults] = useState([]);
+  const [searchingLoc, setSearchingLoc] = useState(false);
+  const [profileModal, setProfileModal] = useState(false);
+  const [activeArticle, setActiveArticle] = useState(null);
+
+  // Auth & Profile
+  const [authChecking, setAuthChecking] = useState(true);
+  const [logged, setLogged] = useState(false);
+  const [profile, setProfile] = useState({
+    name: '',
+    phone: '',
+    email: '',
+    role: 'Farmer',
+    state: 'Tamil Nadu',
+    district: 'Coimbatore',
+    land_size: '',
+    language: 'en',
+    business_name: '',
+    business_desc: '',
   });
-  const [soilResult, setSoilResult] = useState(false);
+
+  // Live location, weather, soil, crops
+  const [place, setPlace] = useState({
+    lat: DEFAULT_COORDS.lat,
+    lon: DEFAULT_COORDS.lon,
+    city: 'Coimbatore',
+    district: 'Coimbatore',
+    state: 'Tamil Nadu',
+    display_name: 'Coimbatore, Tamil Nadu',
+    source: 'Default',
+  });
+  const [weather, setWeather] = useState(null);
+  const [liveSoil, setLiveSoil] = useState(null);
+  const [soil, setSoil] = useState({
+    soil_type: 'Red soil',
+    ph: '6.8',
+    nitrogen: 'Low',
+    phosphorus: 'Medium',
+    potassium: 'High',
+    organic_carbon: '0.5',
+    moisture: 'Adequate',
+    crop: 'Rice (Paddy)',
+  });
+  const [soilAnalysis, setSoilAnalysis] = useState(null);
+  const [soilReports, setSoilReports] = useState([]);
+  const [analyzingSoil, setAnalyzingSoil] = useState(false);
+
   const [cropForm, setCropForm] = useState({
-    location: 'Coimbatore',
-    soil: 'Clay loam',
-    season: 'Monsoon',
+    state: 'Tamil Nadu',
+    soil_type: 'Red soil',
+    ph: '6.8',
+    temp_c: '29',
+    season: 'Rabi',
     water: 'Moderate',
   });
-  const [cropResult, setCropResult] = useState(false);
-  const [image, setImage] = useState(null);
-  const [diseaseResult, setDiseaseResult] = useState(false);
-  const [filter, setFilter] = useState('All');
-  const [enquiries, setEnquiries] = useState([]);
+  const [cropsData, setCropsData] = useState(null);
+  const [loadingCrops, setLoadingCrops] = useState(false);
+  const [loadingLive, setLoadingLive] = useState(false);
 
-  const t = translations[lang];
+  // Market Prices & Schemes
+  const [marketData, setMarketData] = useState(null);
+  const [loadingMarket, setLoadingMarket] = useState(false);
+  const [priceSearchSeed, setPriceSearchSeed] = useState('');
+  const [schemesData, setSchemesData] = useState(null);
+
+  // Disease scan
+  const [image, setImage] = useState(null);
+  const [imageFile, setImageFile] = useState({ name: 'leaf.jpg', base64: '' });
+  const [selectedCrop, setSelectedCrop] = useState('Rice (Paddy)');
+  const [analyzingDisease, setAnalyzingDisease] = useState(false);
+  const [diseaseResult, setDiseaseResult] = useState(null);
+  const [diseaseScans, setDiseaseScans] = useState([]);
+
+  // AI Chat
+  const [messages, setMessages] = useState([]);
+  const [chat, setChat] = useState('');
+  const [sendingChat, setSendingChat] = useState(false);
+  const [chatCapabilities, setChatCapabilities] = useState(null);
+
+  // Persistent Workspace
+  const [listings, setListings] = useState([]);
+  const [marketFilter, setMarketFilter] = useState('All');
+  const [enquiries, setEnquiries] = useState([]);
+  const [articles, setArticles] = useState([]);
+  const [farms, setFarms] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [cropPlans, setCropPlans] = useState([]);
+
+  const t = translations[lang] || translations.en;
   const fileRef = useRef(null);
   const searchRef = useRef(null);
   const toastTimerRef = useRef(null);
-  const nextMessageIdRef = useRef(2);
-  const imageUrlRef = useRef(null);
 
+  const notify = useCallback((msg) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(msg);
+    toastTimerRef.current = setTimeout(() => {
+      setToast('');
+      toastTimerRef.current = null;
+    }, 3000);
+  }, []);
+
+  const changePage = useCallback((p) => {
+    setPage(p);
+    setMobile(false);
+    setSearchOpen(false);
+    setNotifOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  // Load live data for any (lat, lon) coordinates
+  const loadLiveForCoords = useCallback(
+    async (lat, lon, overridePlace = null, silent = false) => {
+      setLoadingLive(true);
+      try {
+        const snap = await api.liveSnapshot(lat, lon);
+        const resolvedPlace = overridePlace ? { ...snap.place, ...overridePlace } : snap.place;
+        setPlace(resolvedPlace);
+        setWeather(snap.weather);
+        setLiveSoil(snap.soil);
+        setCropsData(snap.crops);
+
+        if (snap.soil) {
+          setSoil((prev) => ({
+            ...prev,
+            soil_type: snap.soil.soil_type || prev.soil_type,
+            ph: String(snap.soil.ph ?? prev.ph),
+            nitrogen: snap.soil.nitrogen || prev.nitrogen,
+            phosphorus: snap.soil.phosphorus || prev.phosphorus,
+            potassium: snap.soil.potassium || prev.potassium,
+            organic_carbon: String(snap.soil.organic_carbon_pct ?? prev.organic_carbon),
+            moisture: snap.soil.moisture || prev.moisture,
+          }));
+          setCropForm({
+            state: resolvedPlace.state || 'Tamil Nadu',
+            soil_type: snap.soil.soil_type || 'Red soil',
+            ph: String(snap.soil.ph ?? 6.8),
+            temp_c: String(Math.round(snap.weather?.current?.temp ?? 29)),
+            season: snap.season || 'Kharif',
+            water: snap.weather?.rain_mm_3d >= 20 ? 'Good' : 'Moderate',
+          });
+        }
+
+        const [mp, sc] = await Promise.all([
+          api.getMarketPrices(resolvedPlace.state || 'Tamil Nadu', resolvedPlace.district || ''),
+          api.getSchemes(resolvedPlace.state || 'Tamil Nadu'),
+        ]);
+        setMarketData(mp);
+        setSchemesData(sc);
+        if (!silent) notify(`${resolvedPlace.display_name}`);
+      } catch (err) {
+        notify(`Live sync issue: ${err.message}`);
+      } finally {
+        setLoadingLive(false);
+      }
+    },
+    [notify],
+  );
+
+  // Trigger Browser GPS Geolocation
+  const detectGps = useCallback(
+    (silent = false) => {
+      if (!navigator.geolocation) {
+        loadLiveForCoords(DEFAULT_COORDS.lat, DEFAULT_COORDS.lon, null, true);
+        return;
+      }
+      setLoadingLive(true);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          loadLiveForCoords(pos.coords.latitude, pos.coords.longitude, null, silent);
+        },
+        () => {
+          if (!silent) notify('Location permission denied — using Coimbatore default.');
+          loadLiveForCoords(DEFAULT_COORDS.lat, DEFAULT_COORDS.lon, null, true);
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 },
+      );
+    },
+    [loadLiveForCoords, notify],
+  );
+
+  const loadWorkspaceData = useCallback(async () => {
+    try {
+      const [listRes, enqRes, artRes, farmRes, taskRes, planRes, soilRes, scanRes, chatRes] =
+        await Promise.all([
+          api.getListings('All', ''),
+          api.getEnquiries(),
+          api.getArticles('All', ''),
+          api.getFarms(),
+          api.getTasks(),
+          api.getCropPlans(),
+          api.getSoilReports(),
+          api.getDiseaseScans(),
+          api.getChatHistory('default'),
+        ]);
+      setListings(listRes.listings || []);
+      setEnquiries(enqRes.enquiries || []);
+      setArticles(artRes.articles || []);
+      setFarms(farmRes.farms || []);
+      setTasks(taskRes.tasks || []);
+      setCropPlans(planRes.plans || []);
+      setSoilReports(soilRes.reports || []);
+      setDiseaseScans(scanRes.scans || []);
+      setMessages(chatRes.messages || []);
+      setChatCapabilities(chatRes.capabilities || null);
+    } catch (err) {
+      notify(`Backend not reachable: ${err.message}`);
+    }
+  }, [notify]);
+
+  // Verify auth token on startup
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const token = getAuthToken();
+      if (token) {
+        try {
+          const res = await api.me();
+          if (active && res.user) {
+            setProfile(res.user);
+            setLogged(true);
+            if (res.user.language && translations[res.user.language]) {
+              setLang(res.user.language);
+            }
+            loadWorkspaceData();
+            detectGps(true);
+          }
+        } catch {
+          setAuthToken('');
+        }
+      }
+      if (active) setAuthChecking(false);
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleAuthSubmit = async (mode, form) => {
+    const res =
+      mode === 'signup'
+        ? await api.signup(form)
+        : await api.login({ identifier: form.identifier, password: form.password });
+    setAuthToken(res.token);
+    setProfile(res.user);
+    setLogged(true);
+    if (res.user.language && translations[res.user.language]) {
+      setLang(res.user.language);
+    }
+    loadWorkspaceData();
+    detectGps(true);
+    notify(`Welcome, ${res.user.name}!`);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+    } catch {
+      // ignore
+    }
+    setAuthToken('');
+    setLogged(false);
+    setProfileModal(false);
+    setPage('home');
+  };
+
+  // Keyboard shortcut Cmd/Ctrl+K
   useEffect(() => {
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         searchRef.current?.focus();
+        setSearchOpen(true);
+      }
+      if (e.key === 'Escape') {
+        setSearchOpen(false);
+        setNotifOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
-    };
-  }, []);
-
-  const notify = (msg) => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast(msg);
-    toastTimerRef.current = setTimeout(() => {
-      setToast('');
-      toastTimerRef.current = null;
-    }, 2600);
+  const handlePlaceSearch = async (val) => {
+    setLocSearch(val);
+    if (val.trim().length < 2) {
+      setLocResults([]);
+      return;
+    }
+    setSearchingLoc(true);
+    try {
+      const res = await api.searchPlaces(val.trim());
+      setLocResults(res.results || []);
+    } catch {
+      setLocResults([]);
+    } finally {
+      setSearchingLoc(false);
+    }
   };
 
-  const changePage = (p) => {
-    setPage(p);
-    setMobile(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const searchHits = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const hits = [];
+    navItems.forEach((n) => {
+      const label = t[n.key] || n.key;
+      if (label.toLowerCase().includes(q) || n.key.includes(q)) {
+        hits.push({ type: 'Page', label, action: () => changePage(n.key) });
+      }
+    });
+    (schemesData?.schemes || []).forEach((s) => {
+      if (s.name.toLowerCase().includes(q) || s.category.toLowerCase().includes(q)) {
+        hits.push({ type: 'Scheme', label: s.name, action: () => changePage('schemes') });
+      }
+    });
+    (schemesData?.loans || []).forEach((l) => {
+      if (l.name.toLowerCase().includes(q)) {
+        hits.push({ type: 'Loan', label: l.name, action: () => changePage('schemes') });
+      }
+    });
+    (marketData?.commodities || []).forEach((c) => {
+      if (c.name.toLowerCase().includes(q)) {
+        hits.push({
+          type: 'Market',
+          label: `${c.name} — ₹${c.local_inr_qtl}/qtl`,
+          action: () => {
+            setPriceSearchSeed(c.key);
+            changePage('prices');
+          },
+        });
+      }
+    });
+    articles.forEach((a) => {
+      if (a.title.toLowerCase().includes(q)) {
+        hits.push({
+          type: 'Guide',
+          label: a.title,
+          action: () => {
+            setActiveArticle(a);
+            setSearchOpen(false);
+          },
+        });
+      }
+    });
+    return hits.slice(0, 10);
+  }, [query, t, schemesData, marketData, articles, changePage]);
+
+  const notifications = useMemo(() => {
+    const list = [];
+    (weather?.advisories || []).forEach((a) => {
+      list.push({ kind: a.level === 'warn' ? 'Alert' : 'Weather', text: `${a.type}: ${a.text}` });
+    });
+    tasks
+      .filter((x) => x.status !== 'Done')
+      .slice(0, 3)
+      .forEach((tk) => {
+        list.push({ kind: 'Task', text: `${tk.title}${tk.due_date ? ` (${tk.due_date})` : ''}` });
+      });
+    const newEnq = enquiries.filter((e) => e.status === 'New').length;
+    if (newEnq > 0) {
+      list.push({ kind: 'Enquiry', text: `${newEnq} new enquiries` });
+    }
+    return list;
+  }, [weather, tasks, enquiries]);
+
+  const filteredListings = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return listings.filter(
+      (l) =>
+        (marketFilter === 'All' || l.cat === marketFilter) &&
+        (!q || `${l.name} ${l.seller} ${l.description} ${l.location}`.toLowerCase().includes(q)),
+    );
+  }, [listings, marketFilter, query]);
+
+  const handleSendChat = async (customText = null) => {
+    const text = (customText ?? chat).trim();
+    if (!text) return;
+    if (customText === null) setChat('');
+    const tempId = Date.now();
+    setMessages((prev) => [...prev, { id: tempId, role: 'user', content: text }]);
+    setSendingChat(true);
+    try {
+      const res = await api.sendChat({
+        message: text,
+        session_id: 'default',
+        lang,
+        context: {
+          location: place.display_name,
+          state: place.state,
+          lat: place.lat,
+          lon: place.lon,
+          season: cropsData?.season,
+          weather: weather?.current || {},
+          soil: {
+            soil_type: soil.soil_type,
+            ph: soil.ph,
+            nitrogen: soil.nitrogen,
+            phosphorus: soil.phosphorus,
+            potassium: soil.potassium,
+            moisture: soil.moisture,
+          },
+        },
+      });
+      setMessages((prev) => [...prev, res]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        { id: Date.now() + 1, role: 'bot', content: `Error: ${err.message}`, engine: 'System' },
+      ]);
+    } finally {
+      setSendingChat(false);
+    }
   };
 
-  const filteredProducts = useMemo(
-    () =>
-      products.filter(
-        (p) =>
-          (filter === 'All' || p.cat === filter) &&
-          p.name.toLowerCase().includes(query.toLowerCase()),
-      ),
-    [filter, query],
-  );
-
-  const sendChat = () => {
-    const trimmed = chat.trim();
-    if (!trimmed) return;
-    const userId = nextMessageIdRef.current++;
-    const botId = nextMessageIdRef.current++;
-    setMessages((m) => [
-      ...m,
-      { id: userId, from: 'user', text: trimmed },
-      {
-        id: botId,
-        from: 'bot',
-        text: 'Thanks for your question. This demo interface is ready for an AI backend connection. For crop-specific decisions, use local agricultural extension guidance and verified recommendations.',
-      },
-    ]);
-    setChat('');
+  const handleClearChat = async () => {
+    try {
+      await api.clearChat('default');
+      const res = await api.getChatHistory('default');
+      setMessages(res.messages || []);
+      notify('Chat cleared.');
+    } catch (err) {
+      notify(err.message);
+    }
   };
 
-  const uploadFile = (e) => {
+  const handleAnalyzeSoil = async () => {
+    setAnalyzingSoil(true);
+    try {
+      const res = await api.analyzeSoil({
+        location: place.display_name,
+        lat: place.lat,
+        lon: place.lon,
+        soil_type: soil.soil_type,
+        ph: Number(soil.ph) || 6.8,
+        nitrogen: soil.nitrogen,
+        phosphorus: soil.phosphorus,
+        potassium: soil.potassium,
+        organic_carbon: soil.organic_carbon ? Number(soil.organic_carbon) : null,
+        clay_pct: liveSoil?.clay_pct ?? null,
+        sand_pct: liveSoil?.sand_pct ?? null,
+        silt_pct: liveSoil?.silt_pct ?? null,
+        moisture: soil.moisture,
+        crop: soil.crop,
+        source: liveSoil?.source || 'User entered',
+        save: true,
+      });
+      setSoilAnalysis(res.analysis);
+      const repRes = await api.getSoilReports();
+      setSoilReports(repRes.reports || []);
+      notify('Soil analyzed & saved!');
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setAnalyzingSoil(false);
+    }
+  };
+
+  const handleRecommendCrops = async () => {
+    setLoadingCrops(true);
+    try {
+      const res = await api.recommendCrops({
+        state: cropForm.state || place.state,
+        soil_type: cropForm.soil_type,
+        ph: Number(cropForm.ph) || 6.8,
+        temp_c: Number(cropForm.temp_c) || 29,
+        season: cropForm.season,
+        water: cropForm.water,
+        limit: 10,
+      });
+      setCropsData(res);
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setLoadingCrops(false);
+    }
+  };
+
+  const handleSaveCropPlan = async (crop) => {
+    try {
+      await api.saveCropPlan({
+        location: place.display_name,
+        soil_type: cropForm.soil_type,
+        season: cropForm.season,
+        water: cropForm.water,
+        crop_name: crop.name,
+        match_score: crop.match_score,
+        expected_yield: crop.yield_per_acre,
+        profit_est: crop.profit_est,
+      });
+      const res = await api.getCropPlans();
+      setCropPlans(res.plans || []);
+      notify(`${crop.name} saved!`);
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
+  const handleUploadFile = (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
-    const nextUrl = URL.createObjectURL(f);
-    imageUrlRef.current = nextUrl;
-    setImage(nextUrl);
-    setDiseaseResult(false);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      setImage(dataUrl);
+      setImageFile({ name: f.name, base64: dataUrl });
+      setDiseaseResult(null);
+    };
+    reader.readAsDataURL(f);
   };
 
-  const removeImage = () => {
-    if (imageUrlRef.current) {
-      URL.revokeObjectURL(imageUrlRef.current);
-      imageUrlRef.current = null;
+  const handleAnalyzeDisease = async () => {
+    if (!imageFile.base64) return;
+    setAnalyzingDisease(true);
+    try {
+      const res = await api.analyzeDisease({
+        image_base64: imageFile.base64,
+        filename: imageFile.name,
+        crop: selectedCrop,
+        save: true,
+      });
+      setDiseaseResult(res.result);
+      const scans = await api.getDiseaseScans();
+      setDiseaseScans(scans.scans || []);
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setAnalyzingDisease(false);
     }
-    if (fileRef.current) fileRef.current.value = '';
-    setImage(null);
-    setDiseaseResult(false);
   };
 
-  const addEnquiry = (productName) => {
-    setEnquiries((v) => [...v, productName]);
-    notify('Enquiry saved in this demo.');
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    if (!profile.name.trim()) return;
+    try {
+      const res = await api.saveProfile({ ...profile, language: lang });
+      setProfile(res.profile);
+      setProfileModal(false);
+      notify('Profile updated!');
+    } catch (err) {
+      notify(err.message);
+    }
   };
+
+  if (authChecking) {
+    return (
+      <div className="auth-loading">
+        <Loader2 size={28} className="spin" />
+      </div>
+    );
+  }
+
+  if (!logged) {
+    return (
+      <AuthPage
+        t={t}
+        lang={lang}
+        onLangChange={(next) => setLang(next)}
+        onAuthSubmit={handleAuthSubmit}
+      />
+    );
+  }
+
+  const displayName = profile.name || 'Grower';
+  const initials = getInitials(displayName);
 
   const renderPage = () => {
     switch (page) {
       case 'assistant':
         return (
           <AssistantPage
+            t={t}
             messages={messages}
             chat={chat}
+            sendingChat={sendingChat}
+            chatCapabilities={chatCapabilities}
+            place={place}
+            weather={weather}
+            soil={soil}
+            lang={lang}
             onChatChange={setChat}
-            onSend={sendChat}
+            onSend={handleSendChat}
+            onClear={handleClearChat}
+            onNotify={notify}
           />
         );
       case 'weather':
-        return <WeatherPage t={t} onNotify={notify} />;
+        return (
+          <WeatherPage
+            t={t}
+            place={place}
+            weather={weather}
+            loadingLive={loadingLive}
+            onRefresh={() => loadLiveForCoords(place.lat, place.lon, place)}
+            onUseGps={() => detectGps(false)}
+          />
+        );
       case 'soil':
         return (
           <SoilPage
             t={t}
+            lang={lang}
+            place={place}
             soil={soil}
+            liveSoil={liveSoil}
+            soilAnalysis={soilAnalysis}
+            soilReports={soilReports}
+            analyzingSoil={analyzingSoil}
             onSoilChange={setSoil}
-            soilResult={soilResult}
-            onAnalyze={() => setSoilResult(true)}
+            onFetchLiveSoil={() => loadLiveForCoords(place.lat, place.lon, place)}
+            onAnalyze={handleAnalyzeSoil}
+            onDeleteReport={async (id) => {
+              await api.deleteSoilReport(id);
+              setSoilReports((r) => r.filter((x) => x.id !== id));
+            }}
+            onJumpToCrops={() => {
+              setCropForm((prev) => ({
+                ...prev,
+                state: place.state,
+                soil_type: soil.soil_type,
+                ph: soil.ph,
+              }));
+              changePage('crops');
+            }}
           />
         );
       case 'crops':
         return (
           <CropsPage
+            t={t}
+            lang={lang}
             cropForm={cropForm}
+            cropsData={cropsData}
+            loadingCrops={loadingCrops}
             onCropFormChange={setCropForm}
-            cropResult={cropResult}
-            onExplore={() => setCropResult(true)}
+            onRecommend={handleRecommendCrops}
+            onSavePlan={handleSaveCropPlan}
+            onCheckPrice={(commKey) => {
+              setPriceSearchSeed(commKey || '');
+              changePage('prices');
+            }}
           />
         );
       case 'disease':
@@ -1330,133 +731,500 @@ function App() {
             t={t}
             fileRef={fileRef}
             image={image}
-            onUpload={uploadFile}
-            onRemove={removeImage}
+            selectedCrop={selectedCrop}
+            onCropChange={setSelectedCrop}
+            onUpload={handleUploadFile}
+            onRemove={() => {
+              setImage(null);
+              setImageFile({ name: 'leaf.jpg', base64: '' });
+              setDiseaseResult(null);
+              if (fileRef.current) fileRef.current.value = '';
+            }}
+            analyzingDisease={analyzingDisease}
             diseaseResult={diseaseResult}
-            onPrepareReport={() => setDiseaseResult(true)}
+            diseaseScans={diseaseScans}
+            onAnalyze={handleAnalyzeDisease}
+            onDeleteScan={async (id) => {
+              await api.deleteDiseaseScan(id);
+              setDiseaseScans((s) => s.filter((x) => x.id !== id));
+            }}
+          />
+        );
+      case 'prices':
+        return (
+          <MarketPricesPage
+            key={priceSearchSeed}
+            t={t}
+            place={place}
+            marketData={marketData}
+            loadingMarket={loadingMarket}
+            initialSearch={priceSearchSeed}
+            onRefresh={async () => {
+              setLoadingMarket(true);
+              try {
+                const mp = await api.getMarketPrices(place.state, place.district);
+                setMarketData(mp);
+              } finally {
+                setLoadingMarket(false);
+              }
+            }}
+          />
+        );
+      case 'schemes':
+        return (
+          <SchemesPage
+            t={t}
+            place={place}
+            schemesData={schemesData}
+            onRefresh={async () => {
+              const sc = await api.getSchemes(place.state);
+              setSchemesData(sc);
+            }}
           />
         );
       case 'market':
         return (
-          <MarketPage
+          <MarketplacePage
             t={t}
-            filter={filter}
-            onFilterChange={setFilter}
-            filteredProducts={filteredProducts}
+            listings={filteredListings}
             enquiries={enquiries}
-            onEnquiry={addEnquiry}
-            onOpenModal={() => setModal(true)}
+            filter={marketFilter}
+            place={place}
+            onFilterChange={setMarketFilter}
+            onCreateListing={async (payload) => {
+              const res = await api.createListing(payload);
+              setListings((prev) => [res.listing, ...prev]);
+              notify('Listing published!');
+            }}
+            onDeleteListing={async (id) => {
+              await api.deleteListing(id);
+              setListings((prev) => prev.filter((x) => x.id !== id));
+            }}
+            onCreateEnquiry={async (payload) => {
+              const res = await api.createEnquiry(payload);
+              setEnquiries((prev) => [res.enquiry, ...prev]);
+              notify('Enquiry sent!');
+            }}
           />
         );
       case 'learn':
-        return <LearnPage onNotify={notify} />;
+        return (
+          <LearnPage
+            t={t}
+            articles={articles}
+            onReadArticle={(a) => setActiveArticle(a)}
+            onToggleBookmark={async (id) => {
+              const res = await api.toggleBookmark(id);
+              setArticles((prev) =>
+                prev.map((a) => (a.id === id ? { ...a, bookmarked: res.bookmarked ? 1 : 0 } : a)),
+              );
+            }}
+          />
+        );
       case 'farmer':
         return (
-          <RolePage
-            kind="farmer"
-            enquiriesCount={enquiries.length}
-            logged={logged}
-            onOpenModal={() => setModal(true)}
-            onChangePage={changePage}
+          <FarmerSpacePage
+            t={t}
+            place={place}
+            soil={soil}
+            farms={farms}
+            tasks={tasks}
+            cropPlans={cropPlans}
+            soilReports={soilReports}
+            diseaseScans={diseaseScans}
+            enquiries={enquiries}
+            onCreateFarm={async (payload) => {
+              const res = await api.createFarm(payload);
+              setFarms((prev) => [res.farm, ...prev]);
+            }}
+            onDeleteFarm={async (id) => {
+              await api.deleteFarm(id);
+              setFarms((prev) => prev.filter((f) => f.id !== id));
+            }}
+            onCreateTask={async (payload) => {
+              const res = await api.createTask(payload);
+              setTasks((prev) => [res.task, ...prev]);
+            }}
+            onToggleTask={async (tk) => {
+              const next = tk.status === 'Done' ? 'Pending' : 'Done';
+              await api.updateTaskStatus(tk.id, next);
+              setTasks((prev) => prev.map((x) => (x.id === tk.id ? { ...x, status: next } : x)));
+            }}
+            onDeleteTask={async (id) => {
+              await api.deleteTask(id);
+              setTasks((prev) => prev.filter((x) => x.id !== id));
+            }}
+            onDeletePlan={async (id) => {
+              await api.deleteCropPlan(id);
+              setCropPlans((prev) => prev.filter((x) => x.id !== id));
+            }}
           />
         );
       case 'business':
         return (
-          <RolePage
-            kind="business"
-            enquiriesCount={enquiries.length}
-            logged={logged}
-            onOpenModal={() => setModal(true)}
-            onChangePage={changePage}
+          <BusinessSpacePage
+            t={t}
+            listings={listings}
+            enquiries={enquiries}
+            onUpdateEnquiryStatus={async (id, status) => {
+              await api.updateEnquiryStatus(id, status);
+              setEnquiries((prev) => prev.map((e) => (e.id === id ? { ...e, status } : e)));
+            }}
+            onOpenMarket={() => changePage('market')}
+            onOpenProfile={() => setProfileModal(true)}
           />
         );
-      case 'admin':
-        return <AdminPage onNotify={notify} />;
       case 'home':
       default:
-        return <HomePage t={t} onChangePage={changePage} />;
+        return (
+          <HomePage
+            t={t}
+            lang={lang}
+            place={place}
+            weather={weather}
+            soil={soil}
+            crops={cropsData}
+            marketData={marketData}
+            schemesData={schemesData}
+            articles={articles}
+            loadingLive={loadingLive}
+            onUseGps={() => detectGps(false)}
+            onChangePage={changePage}
+            onReadArticle={(a) => setActiveArticle(a)}
+          />
+        );
     }
   };
 
   return (
     <div className="app">
-      <Header
-        t={t}
-        mobile={mobile}
-        onToggleMobile={() => setMobile((m) => !m)}
-        onHome={() => changePage('home')}
-        query={query}
-        onQueryChange={setQuery}
-        searchRef={searchRef}
-        lang={lang}
-        onLangChange={setLang}
-        onNotify={notify}
-        logged={logged}
-        userName={userName}
-        role={role}
-        onOpenModal={() => setModal(true)}
-      />
+      <header className="topbar">
+        <button
+          type="button"
+          className="hamb"
+          aria-label="Toggle navigation menu"
+          aria-expanded={mobile}
+          onClick={() => setMobile((m) => !m)}
+        >
+          <Menu />
+        </button>
+        <button type="button" className="brand" onClick={() => changePage('home')}>
+          <span className="brandmark">
+            <Sprout />
+          </span>
+          <span>
+            KARSHA<span className="dot">.</span>
+            <small>{t.brandSub}</small>
+          </span>
+        </button>
+
+        <div className="search-wrap">
+          <div className="searchbox">
+            <Search size={17} />
+            <input
+              ref={searchRef}
+              value={query}
+              onFocus={() => setSearchOpen(true)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setSearchOpen(true);
+              }}
+              placeholder={t.search}
+            />
+            <kbd>⌘ K</kbd>
+          </div>
+          {searchOpen && searchHits.length > 0 && (
+            <div className="search-dropdown">
+              {searchHits.map((h, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => {
+                    h.action();
+                    setSearchOpen(false);
+                    setQuery('');
+                  }}
+                >
+                  <span className="pill">{h.type}</span>
+                  <b>{h.label}</b>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="loc-pill"
+          onClick={() => setLocModalOpen(true)}
+          title={t.setFarmLoc}
+        >
+          {loadingLive ? <Loader2 size={14} className="spin" /> : <MapPin size={14} />}
+          <span>{place?.city || t.location}</span>
+        </button>
+
+        <div className="headright">
+          <div className="langbox">
+            <Globe2 size={16} />
+            <select aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value)}>
+              <option value="en">EN</option>
+              <option value="ta">தமிழ்</option>
+              <option value="hi">हिन्दी</option>
+            </select>
+          </div>
+          <div className="notif-wrap">
+            <button
+              type="button"
+              className="iconbtn"
+              aria-label="Notifications"
+              onClick={() => setNotifOpen((o) => !o)}
+            >
+              <Bell size={18} />
+              {notifications.length > 0 && <i />}
+            </button>
+            {notifOpen && (
+              <div className="notif-dropdown">
+                <h4>Live Alerts & Tasks ({notifications.length})</h4>
+                {notifications.length === 0 ? (
+                  <p className="muted">All caught up!</p>
+                ) : (
+                  notifications.map((n, i) => (
+                    <div key={i} className="notif-item">
+                      <span className="pill">{n.kind}</span>
+                      <p>{n.text}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+          <button type="button" className="profile" onClick={() => setProfileModal(true)}>
+            <span>{initials}</span>
+            <b>
+              {displayName}
+              <small>{profile.role}</small>
+            </b>
+          </button>
+          <button type="button" className="iconbtn" title={t.logout} onClick={handleLogout}>
+            <LogOut size={17} />
+          </button>
+        </div>
+      </header>
+
       <div className="layout">
-        <Sidebar t={t} page={page} mobile={mobile} onChangePage={changePage} />
+        <aside className={`sidebar ${mobile ? 'show' : ''}`}>
+          <div className="side-label">{t.sideLabel}</div>
+          {navItems.map(({ key, Icon }) => (
+            <button
+              key={key}
+              type="button"
+              className={`navitem ${page === key ? 'active' : ''}`}
+              onClick={() => changePage(key)}
+            >
+              <Icon size={17} />
+              <span>{t[key]}</span>
+              {key === 'assistant' && <em>AI</em>}
+              {key === 'prices' && <em>LIVE</em>}
+            </button>
+          ))}
+          <div className="side-bottom">
+            <div className="help-card">
+              <div className="help-icon">
+                <Sprout size={18} />
+              </div>
+              <b>{t.helpTitle}</b>
+              <p>{t.helpSub}</p>
+              <button type="button" onClick={() => changePage('assistant')}>
+                {t.openChat} <ArrowRight size={13} />
+              </button>
+            </div>
+            <div className="side-foot">
+              KARSHA PLATFORM <span>v2.0 · LIVE FASTAPI + SQLITE</span>
+            </div>
+          </div>
+        </aside>
+
         <main className="main">
           {renderPage()}
           <footer className="footer">
-            <span>© 2026 KARSHA · GROW WITH CLARITY</span>
-            <span>Frontend prototype · Live services not connected</span>
+            <span>© 2026 KARSHA AI · {t.brandSub}</span>
+            <span>{place?.display_name} · SQLite</span>
           </footer>
         </main>
       </div>
+
       {toast && (
         <div className="toast">
           <CheckCircle2 size={17} />
           {toast}
         </div>
       )}
-      {modal && (
-        <div className="modalback" onClick={() => setModal(false)}>
+
+      {locModalOpen && (
+        <div className="modalback" onClick={() => setLocModalOpen(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              className="modalx"
-              aria-label="Close modal"
-              onClick={() => setModal(false)}
-            >
+            <button type="button" className="modalx" onClick={() => setLocModalOpen(false)}>
               <X />
             </button>
-            <span className="eyebrow">KARSHA ACCOUNT</span>
-            <h2>{logged ? 'Your profile' : 'Welcome to KARSHA'}</h2>
-            <p className="muted">
-              Frontend demo account setup. Authentication will be connected in the backend phase.
-            </p>
-            <label>
-              Your name
-              <input
-                value={userName}
-                onChange={(e) => setUserName(e.target.value)}
-                placeholder="Enter your name"
-              />
-            </label>
-            <label>
-              Account type
-              <select value={role} onChange={(e) => setRole(e.target.value)}>
-                <option>Farmer</option>
-                <option>Agriculture business</option>
-                <option>Service provider</option>
-                <option>Administrator (preview only)</option>
-              </select>
-            </label>
+            <span className="eyebrow">LIVE LOCATION</span>
+            <h2>{t.setFarmLoc}</h2>
             <button
               type="button"
               className="btn primary full"
               onClick={() => {
-                setLogged(true);
-                setModal(false);
-                notify('Demo profile saved locally.');
+                setLocModalOpen(false);
+                detectGps(false);
               }}
             >
-              Continue <ArrowRight size={15} />
+              <Compass size={15} /> {t.detectMyGps}
             </button>
+            <label>
+              {t.searchAnyCity}
+              <input
+                value={locSearch}
+                onChange={(e) => handlePlaceSearch(e.target.value)}
+                placeholder="Madurai, Thanjavur, Pune, Ludhiana..."
+              />
+            </label>
+            {searchingLoc && (
+              <p className="muted">
+                <Loader2 size={13} className="spin" /> {t.detecting}
+              </p>
+            )}
+            <div className="loc-results">
+              {locResults.map((r, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => {
+                    setLocModalOpen(false);
+                    setLocSearch('');
+                    setLocResults([]);
+                    loadLiveForCoords(r.lat, r.lon, r);
+                  }}
+                >
+                  <MapPin size={14} />
+                  <span>{r.display_name}</span>
+                </button>
+              ))}
+            </div>
           </div>
+        </div>
+      )}
+
+      {activeArticle && (
+        <div className="modalback" onClick={() => setActiveArticle(null)}>
+          <div className="modal wide article-modal" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="modalx" onClick={() => setActiveArticle(null)}>
+              <X />
+            </button>
+            <span className="eyebrow">
+              {activeArticle.cat} · {activeArticle.read_time}
+            </span>
+            <h2>
+              {activeArticle.emoji} {activeArticle.title}
+            </h2>
+            <p className="article-summary">{activeArticle.summary}</p>
+            <div className="article-body">
+              {(activeArticle.body || '').split('\n\n').map((para, i) => (
+                <p key={i}>{para}</p>
+              ))}
+            </div>
+            <div className="article-modal-foot">
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={async () => {
+                  const res = await api.toggleBookmark(activeArticle.id);
+                  setActiveArticle({ ...activeArticle, bookmarked: res.bookmarked ? 1 : 0 });
+                  setArticles((prev) =>
+                    prev.map((a) =>
+                      a.id === activeArticle.id ? { ...a, bookmarked: res.bookmarked ? 1 : 0 } : a,
+                    ),
+                  );
+                }}
+              >
+                <Bookmark size={14} /> {activeArticle.bookmarked ? 'Bookmarked' : 'Bookmark'}
+              </button>
+              {activeArticle.source_url && (
+                <a
+                  href={activeArticle.source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn primary"
+                >
+                  {t.officialPage} <ExternalLink size={14} />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {profileModal && (
+        <div className="modalback" onClick={() => setProfileModal(false)}>
+          <form className="modal" onSubmit={handleSaveProfile} onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="modalx" onClick={() => setProfileModal(false)}>
+              <X />
+            </button>
+            <span className="eyebrow">KARSHA ACCOUNT</span>
+            <h2>{profile.name}</h2>
+            <label>
+              {t.fullName}
+              <input
+                required
+                value={profile.name}
+                onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+              />
+            </label>
+            <div className="formrow two">
+              <label>
+                {t.phoneOrEmail}
+                <input
+                  value={profile.phone || profile.email}
+                  onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+                />
+              </label>
+              <label>
+                {t.role}
+                <select
+                  value={profile.role}
+                  onChange={(e) => setProfile({ ...profile, role: e.target.value })}
+                >
+                  <option>Farmer</option>
+                  <option>Agriculture business</option>
+                  <option>Service provider</option>
+                </select>
+              </label>
+            </div>
+            <div className="formrow two">
+              <label>
+                {t.state}
+                <input
+                  value={profile.state}
+                  onChange={(e) => setProfile({ ...profile, state: e.target.value })}
+                />
+              </label>
+              <label>
+                {t.landSize}
+                <input
+                  value={profile.land_size}
+                  onChange={(e) => setProfile({ ...profile, land_size: e.target.value })}
+                />
+              </label>
+            </div>
+            <button type="submit" className="btn primary full">
+              {t.saveProfile} <ArrowRight size={15} />
+            </button>
+            <button
+              type="button"
+              className="btn secondary full"
+              style={{ marginTop: 8 }}
+              onClick={handleLogout}
+            >
+              <LogOut size={14} /> {t.logout}
+            </button>
+          </form>
         </div>
       )}
     </div>
